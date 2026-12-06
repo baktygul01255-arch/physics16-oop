@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ru"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Робот Вольтик · Проводит или нет · А</title>
+<style>
+:root{--bg:#f3f7fb;--card:#fff;--ink:#1f2d3d;--blue:#2d6cdf;--green:#2e9e5b;--orange:#f08a24;--soft:#e6eefb}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",Arial,sans-serif;background:var(--bg);color:var(--ink);font-size:22px}
+.wrap{max-width:820px;margin:0 auto;padding:16px}
+.card{background:var(--card);border-radius:20px;padding:20px;box-shadow:0 2px 10px #0001;margin-bottom:16px}
+h1{font-size:34px;margin:6px 0}h2{font-size:28px;margin:4px 0 12px}
+button{font:inherit;border:none;border-radius:16px;padding:16px 22px;margin:6px;cursor:pointer;background:var(--blue);color:#fff;min-width:140px;min-height:64px}
+button:hover{filter:brightness(1.08)}button:focus{outline:4px solid #ffd54a}
+button.alt{background:#fff;color:var(--ink);border:3px solid var(--blue)}
+button.big{font-size:30px;min-width:220px;min-height:110px}
+button.ok{background:var(--green)}button.soft{background:var(--soft);color:var(--ink)}
+.row{display:flex;flex-wrap:wrap;justify-content:center;align-items:center}
+.msg{min-height:56px;font-size:26px;text-align:center;margin:10px 0;font-weight:600}
+.good{color:var(--green)}.try{color:var(--orange)}
+.stars{font-size:32px;text-align:center;letter-spacing:4px}
+.emoji{font-size:90px;text-align:center;line-height:1.1}
+.prog{height:16px;background:var(--soft);border-radius:8px;overflow:hidden;margin:8px 0}
+.prog>i{display:block;height:100%;background:var(--green);width:0;transition:width .4s}
+table{border-collapse:collapse;width:100%;font-size:19px}td,th{border:2px solid #cbd7ea;padding:8px;text-align:center}
+input[type=text],input[type=number]{font:inherit;padding:12px;border:3px solid var(--blue);border-radius:12px;width:180px;text-align:center}
+.small{font-size:17px;color:#51627a}
+.top{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap}
+#balloon{font-size:130px;transition:transform .25s;display:inline-block}
+.hint{background:#fff8e1;border-radius:12px;padding:10px;font-size:20px}
+@media print{.top,button,.small,#rep ~ *{display:none!important}body{background:#fff;font-size:16px}.card{box-shadow:none}.card:not(#rep){display:none}input,select{border:none!important}}</style></head><body><div class="wrap">
+<div class="top"><h1>🤖 Робот Вольтик · А</h1><div><button class="soft" onclick="home()">🏠 Меню</button><button class="soft" id="vc" onclick="toggleVoice()">🗣️ Озвучка вкл.</button><button class="soft" onclick="glossary()">📖 Словарик</button><button class="soft" id="snd" onclick="toggleSound()">🔇 Звуки выкл.</button></div></div>
+<div id="app"></div>
+<p class="small">Тут нельзя проиграть. Кнопка «🔊 Прочитать» читает текст вслух; озвучку можно выключить вверху. Ошибся — попробуй ещё раз. Подсказка всегда рядом.</p>
+</div>
+<script>
+const $=id=>document.getElementById(id);const app=$('app');
+let sound=false,stars=0,AC;
+function beep(f,d=0.15){if(!sound)return;try{AC=AC||new (window.AudioContext||window.webkitAudioContext)();const o=AC.createOscillator(),g=AC.createGain();o.frequency.value=f;g.gain.value=0.08;o.connect(g);g.connect(AC.destination);o.start();o.stop(AC.currentTime+d)}catch(e){}}
+function toggleSound(){sound=!sound;$('snd').textContent=sound?'🔊 Звуки вкл.':'🔇 Звуки выкл.';beep(660)}
+const praise=['Молодец!','Отлично!','Правильно!','Супер!','Здорово!'];
+const rp=()=>praise[Math.floor(Math.random()*praise.length)];
+const shuffle=a=>a.map(v=>[Math.random(),v]).sort((x,y)=>x[0]-y[0]).map(x=>x[1]);
+function starsHTML(){return '⭐'.repeat(stars)||'☆'}
+
+let voice=true;
+function say(t){if(!voice||!('speechSynthesis' in window))return;try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(t.replace(/<[^>]+>/g,' ').replace(/[₁₂]/g,m=>m=='₁'?' один':' два').replace(/\*/g,' умножить на ').replace(/=/g,' равно '));u.lang='ru-RU';u.rate=0.85;const v=speechSynthesis.getVoices().find(x=>x.lang&&x.lang.startsWith('ru'));if(v)u.voice=v;speechSynthesis.speak(u)}catch(e){}}
+function sayNow(t){const o=voice;voice=true;say(t);voice=o}
+function toggleVoice(){voice=!voice;$('vc').textContent=voice?'🗣️ Озвучка вкл.':'🗣️ Озвучка выкл.';if(voice)say('Озвучка включена');else if('speechSynthesis' in window)speechSynthesis.cancel()}
+function rb(t){return `<button class="soft" onclick="sayNow(this.dataset.t)" data-t="${t.replace(/"/g,'&quot;').replace(/<[^>]+>/g,' ')}">🔊 Прочитать</button>`}
+let lessonKey,lessonI,lessonNext;
+function lesson(k,next){lessonKey=k;lessonI=0;lessonNext=next;showLesson()}
+function showLesson(){const L=LESSONS[lessonKey],x=L[lessonI];
+app.innerHTML=`<div class="card"><div class="prog"><i style="width:${(lessonI+1)/L.length*100}%"></i></div><div class="emoji">${x.e}</div><h2 style="text-align:center">${x.t}</h2><p style="text-align:center;font-size:26px">${x.x}</p>
+<div class="row">${rb(x.t+'. '+x.x)}</div>
+<div class="row">${lessonI>0?'<button class="alt" onclick="lessonI--;showLesson()">⬅ Назад</button>':''}
+${lessonI<L.length-1?'<button class="ok" onclick="lessonI++;showLesson()">Дальше ➜</button>':'<button class="ok" onclick="'+lessonNext+'">🎮 Играть!</button>'}</div></div>`;say(x.t+'. '+x.x)}
+function confetti(){const c=document.createElement('canvas');c.width=innerWidth;c.height=innerHeight;c.style.cssText='position:fixed;left:0;top:0;pointer-events:none;z-index:99';document.body.appendChild(c);const g=c.getContext('2d');const P=[];for(let i=0;i<70;i++)P.push({x:innerWidth/2,y:innerHeight/2,vx:(Math.random()-.5)*14,vy:-Math.random()*13-3,r:5+Math.random()*6,h:Math.random()*360,a:1});let f=0;(function t(){g.clearRect(0,0,c.width,c.height);P.forEach(p=>{p.x+=p.vx;p.y+=p.vy;p.vy+=.5;p.a-=.012;g.globalAlpha=Math.max(p.a,0);g.fillStyle=`hsl(${p.h},85%,55%)`;g.fillRect(p.x,p.y,p.r,p.r)});if(++f<90)requestAnimationFrame(t);else c.remove()})()}
+
+/* ===== ASSESSMENT ===== */
+let RES=[],mis=0,hnt=0,curLevel='';
+const LVL={low:'Низкий уровень',mid1:'Уровень ниже среднего',mid2:'Средний уровень'};
+const PTS=[100,80,60,40,40];
+function rec(name,m,h){const tutor=(m==='tutor');const pts=tutor?100:PTS[Math.min(4,(m||0)+(h||0))];RES=RES.filter(r=>r.name!==name);RES.push({name,pts,tutor,m:tutor?0:m,h:tutor?0:h})}
+function grade(p){return p>=95?'A':p>=90?'A−':p>=85?'B+':p>=80?'B':p>=75?'B−':p>=70?'C+':p>=65?'C':p>=60?'C−':p>=55?'D+':p>=50?'D':'F'}
+function avg(){return RES.length?Math.round(RES.reduce((s,r)=>s+r.pts,0)/RES.length):0}
+function showResults(next){const a=avg(),zach=a>=50;
+const msg=a>=80?'Ты справился отлично!':a>=50?'Хорошо получилось! Ты молодец!':'Ты старался! Давай попробуем ещё раз — получится лучше!';
+app.innerHTML=`<div class="card"><div class="emoji">🏆</div><h2 style="text-align:center">${msg}</h2>
+<p class="stars">${'⭐'.repeat(Math.max(1,Math.round(a/20)))}</p>
+<p style="text-align:center;font-size:44px;margin:4px"><b>${a} баллов</b></p>
+<p style="text-align:center;font-size:26px">Оценка: <b>${grade(a)}</b> · ${zach?'<span class="good">зачтено ✅</span>':'<span class="try">ещё потренируемся</span>'}</p>
+<div class="row">${rb(msg+' У тебя '+a+' баллов.')}<button class="ok" onclick="${next}">Играть ещё</button><button class="alt" onclick="home()">В меню</button></div></div>
+<div class="card" id="rep"><h2>📋 Лист оценивания (для педагога)</h2>
+<div class="row"><label>ФИО: <input type="text" id="fio" style="width:260px"></label><label>Дата: <input type="text" id="dt" style="width:150px" value="${new Date().toLocaleDateString('ru-RU')}"></label></div>
+<p><b>${LVL[curLevel]||''}</b> · Тема 10. Газовые законы</p>
+<table id="rt"><tr><th>№</th><th>Задание</th><th>Ошибки / подсказки</th><th>Баллы</th></tr>
+${RES.map((r,i)=>`<tr><td>${i+1}</td><td style="text-align:left">${r.name}</td><td>${r.tutor?'оценивает педагог':r.m+' / '+r.h}</td><td>${r.tutor?`<select onchange="RES[${i}].pts=+this.value;updRes()" style="font-size:18px">${[100,80,60,40,0].map(v=>`<option ${v===r.pts?'selected':''}>${v}</option>`).join('')}</select>`:r.pts}</td></tr>`).join('')}
+<tr><th colspan="3" style="text-align:right">Средний балл</th><th id="tot">${a}</th></tr></table>
+<p id="gr2" style="font-size:22px"><b>Оценка: ${grade(a)} · ${zach?'зачтено':'не зачтено'}</b></p>
+<p class="small">Баллы за задание: без ошибок и подсказок — 100; одна ошибка или подсказка — 80; две — 60; три и больше — 40; не выполнено — 0. Задания-действия (опыты, лаборатория) оценивает педагог или тьютор по уровню помощи. Шкала: A 95–100, A− 90–94, B+ 85–89, B 80–84, B− 75–79, C+ 70–74, C 65–69, C− 60–64, D+ 55–59, D 50–54, F 0–49. Зачёт — от 50 баллов.</p>
+<div class="row"><button class="soft" onclick="window.print()">🖨️ Печать / PDF</button></div></div>`;
+say(msg+' У тебя '+a+' баллов.');confetti()}
+function updRes(){const a=avg();$('tot').textContent=a;$('gr2').innerHTML='<b>Оценка: '+grade(a)+' · '+(a>=50?'зачтено':'не зачтено')+'</b>'}
+function done(next){showResults(next)}
+
+
+/* ===== ФИЗИКА ТЕМА 16: ТОК В ВЕЩЕСТВАХ, УРОВЕНЬ А ===== */
+const END='Все предметы проверены! Ты настоящий исследователь!';
+const STORY=['Робот Вольтик любит проверять предметы.','У него есть тестер: батарейка и лампочка. Если предмет проводит ток, лампочка светится.','Помоги Вольтику: проверь предметы, разложи их и ответь на вопросы.','Начнём?'];
+LVL.c='Физика. Тема 16. Проводит или нет, уровень А';
+const LESSONS={c:[
+{e:'🔩',t:'Металл проводит',x:'Металл проводит электрический ток. Из металла делают провода. Например, из меди.'},
+{e:'🪵',t:'Не проводит',x:'Пластик, дерево, резина и стекло ток не проводят. Их называют диэлектрики.'},
+{e:'🧤',t:'Провод в одежке',x:'Внутри провода — металл, он проводит ток. Снаружи — пластик, он защищает от тока.'},
+{e:'💧',t:'Вода и ток',x:'Обычная вода тоже проводит ток. Поэтому мокрыми руками розетку трогать нельзя.'},
+{e:'🔬',t:'Знакомство',x:'Есть особые вещества — полупроводники. Из них делают микросхемы в телефоне. А при очень низкой температуре бывает сверхпроводимость. Запоминать не нужно.'}]};
+function glossary(){const all=[['Проводник','проводит ток, например металл'],['Диэлектрик','не проводит ток: пластик, дерево'],['Тестер','батарейка с лампочкой для проверки'],['Полупроводник','знакомство: микросхемы'],['Сверхпроводимость','знакомство: очень холодно']];
+app.innerHTML='<div class="card"><h2>📖 Словарик</h2><table>'+all.map(a=>`<tr><td style="font-size:26px"><b>${a[0]}</b></td><td style="font-size:22px">${a[1]}</td><td>${rb(a[0]+'. '+a[1])}</td></tr>`).join('')+'</table><div class="row"><button class="alt" onclick="home()">В меню</button></div></div>'}
+function startC(){RES=[];curLevel='c';mis=0;hnt=0;stepTest()}
+const OB=[{e:'🥄',n:'железная ложка',m:'металл',c:1},{e:'📏',n:'пластиковая линейка',m:'пластик',c:0},{e:'🪵',n:'деревянная палочка',m:'дерево',c:0},{e:'🔑',n:'ключ',m:'металл',c:1}];
+/* 1. Тестер */
+function stepTest(){const seen={};let cur=null;
+app.innerHTML=`<div class="card"><h2 style="text-align:center">Проверь предметы тестером</h2><div class="row">${rb('Нажми на предмет. Он встанет в тестер. Если лампочка светится, предмет проводит ток.')}</div><div class="prog"><i id="pb"></i></div><div class="msg" id="m">Нажми на предмет внизу</div>
+<canvas id="cv" width="700" height="300" style="width:100%;border:3px solid var(--blue);border-radius:12px;background:#fff"></canvas>
+<div class="row">${OB.map((o,i)=>`<button class="alt" style="min-width:150px;font-size:20px" onclick="tSel(${i})"><span style="font-size:50px">${o.e}</span><br>${o.n}</button>`).join('')}</div></div>`;
+const cv=$('cv'),g=cv.getContext('2d');
+function draw(){g.clearRect(0,0,700,300);const lit=cur!==null&&OB[cur].c;g.lineWidth=7;g.strokeStyle='#37474f';g.lineCap='round';g.beginPath();g.moveTo(130,90);g.lineTo(250,90);g.moveTo(450,90);g.lineTo(570,90);g.lineTo(570,200);g.moveTo(570,230);g.lineTo(570,260);g.lineTo(130,260);g.lineTo(130,230);g.moveTo(130,150);g.lineTo(130,90);g.stroke();
+g.fillStyle='#fdd835';g.strokeStyle='#37474f';g.lineWidth=4;g.fillRect(100,150,60,80);g.strokeRect(100,150,60,80);g.fillStyle='#37474f';g.font='bold 24px sans-serif';g.textAlign='center';g.fillText('+',130,178);g.fillText('−',130,215);g.font='bold 16px sans-serif';g.fillText('батарейка',130,285);
+g.strokeStyle='#90a4ae';g.setLineDash([8,8]);g.lineWidth=4;g.strokeRect(250,50,200,80);g.setLineDash([]);g.fillStyle='#546e7a';g.font='bold 18px sans-serif';g.fillText(cur===null?'сюда ставь предмет':'',350,145);
+if(cur!==null){g.font='70px serif';g.fillText(OB[cur].e,350,112)}
+if(lit){const gr=g.createRadialGradient(570,215,5,570,215,90);gr.addColorStop(0,'rgba(255,235,59,.95)');gr.addColorStop(1,'rgba(255,235,59,0)');g.fillStyle=gr;g.fillRect(470,120,200,190)}
+g.beginPath();g.arc(570,215,28,0,7);g.fillStyle=lit?'#fff176':'#eceff1';g.fill();g.strokeStyle='#37474f';g.lineWidth=4;g.stroke();g.fillStyle=lit?'#2e7d32':'#c62828';g.font='bold 22px sans-serif';g.fillText(cur===null?'':lit?'Светит!':'Не светит',570,290);if(cv.isConnected)requestAnimationFrame(draw)}draw();say('Нажми на предмет. Он встанет в тестер. Если лампочка светится, предмет проводит ток.');
+window.tSel=i=>{cur=i;seen[i]=1;beep(OB[i].c?800:300,.15);const k=Object.keys(seen).length;$('pb').style.width=k/OB.length*100+'%';const o=OB[i];const t=o.c?`${o.n} — ${o.m}. Лампочка светится. Проводит ток!`:`${o.n} — ${o.m}. Лампочка не светится. Не проводит.`;$('m').textContent=t;say(t);
+if(k===OB.length&&!window._tdone){window._tdone=1;setTimeout(()=>{window._tdone=0;rec('Проверить предметы тестером','tutor');confetti();say('Все предметы проверены! Молодец!');setTimeout(stepSort,2200)},2600)}}}
+/* 2. Сортировка */
+function stepSort(){mis=0;hnt=0;let cur=null,left=shuffle(OB.map((o,i)=>i));let nOk=0;
+function render(){app.innerHTML=`<div class="card"><h2 style="text-align:center">Разложи предметы</h2><div class="row">${rb('Нажми на предмет. Потом нажми на корзину: проводит или не проводит.')}</div><div class="msg" id="m">Нажми на предмет, потом на корзину</div>
+<div class="row" id="pool">${left.map(i=>`<button class="alt" id="o${i}" style="min-width:150px;font-size:20px;${cur===i?'outline:5px solid #1565c0':''}" onclick="sPick(${i})"><span style="font-size:50px">${OB[i].e}</span><br>${OB[i].n}</button>`).join('')||'<b style="font-size:26px">Всё разложено!</b>'}</div>
+<div class="row"><button class="big" style="background:#2e7d32;min-width:260px;min-height:110px" onclick="sBin(1)">⚡ Проводит</button><button class="big" style="background:#c62828;min-width:260px;min-height:110px" onclick="sBin(0)">🚫 Не проводит</button></div>
+<div class="row"><button class="soft" onclick="hnt++;$('hh').style.display='block';sayNow('Металл проводит. Пластик и дерево не проводят.')">💡 Подсказка</button></div><div class="hint" id="hh" style="display:none">Металл проводит. Пластик и дерево не проводят.</div></div>`}
+render();say('Нажми на предмет. Потом нажми на корзину: проводит или не проводит.');
+window.sPick=i=>{cur=i;render()};
+window.sBin=b=>{if(cur===null){$('m').innerHTML='<span class="try">Сначала нажми на предмет.</span>';return}
+if(OB[cur].c===b){nOk++;rec('Сортировка: '+OB[cur].n,mis,hnt);left=left.filter(x=>x!==cur);cur=null;mis=0;beep(700);confetti();render();$('m').innerHTML='<span class="good">'+rp()+' ⭐</span>';say('Правильно!');if(!left.length)setTimeout(stepChoose,1500)}else{mis++;$('m').innerHTML='<span class="try">Попробуй другую корзину.</span>';say('Попробуй другую корзину');beep(250)}}}
+/* общий выбор из двух */
+function mkChoose(list,next,title){let qi=0;
+function ask(){mis=0;hnt=0;const x=list[qi];const o=shuffle(x.a.map((t,i)=>({t,i})));
+app.innerHTML=`<div class="card"><h2 style="text-align:center">${title}</h2><div class="row" style="font-size:30px">${x.pic||''}</div><h2 style="text-align:center">${x.q}</h2><div class="row">${rb(x.q+' '+x.a.map(t=>t.replace(/<[^>]+>/g,' ')).join(' или '))}</div><div class="msg" id="m"></div>
+<div class="row">${o.map(v=>`<button class="alt" style="width:45%;min-height:120px;font-size:36px" onclick="ciPick(${v.i===x.c},this)">${v.t}</button>`).join('')}</div><div class="row"><button class="soft" onclick="hnt++;$('hh').style.display='block';sayNow('${x.h}')">💡 Подсказка</button></div><div class="hint" id="hh" style="display:none">${x.h}</div></div>`;say(x.q)}
+window.ciPick=(ok,b)=>{if(ok){rec(list[qi].name,mis,hnt);$('m').innerHTML='<span class="good">'+rp()+' ⭐</span>';say('Правильно!');confetti();beep(700);qi++;setTimeout(()=>qi>=list.length?next():ask(),1200)}else{mis++;$('m').innerHTML='<span class="try">Попробуй ещё раз.</span>';say('Попробуй ещё раз');b.style.opacity=.35;beep(250)}};ask()}
+
+/* 3. Вопросы */
+function stepChoose(){mkChoose([
+{q:'Из чего делают провод внутри?',pic:'<span style="font-size:60px">🔌</span>',a:['металл','дерево'],c:0,h:'Металл проводит ток.',name:'Провод внутри — металл'},
+{q:'Что надевают на провод снаружи?',pic:'<span style="font-size:60px">🧵</span>',a:['пластик','металл'],c:0,h:'Пластик защищает от тока.',name:'Оболочка провода'},
+{q:'Можно ли трогать розетку мокрыми руками?',pic:'<span style="font-size:60px">🖐️💧🔌</span>',a:['❌ Нельзя','✅ Можно'],c:0,h:'Вода проводит ток. Это опасно.',name:'Безопасность: вода и розетка'}],()=>showResults("lesson('c','startC()')"),'Ответь на вопрос')}
+function home(){const txt=STORY.join(' ');
+app.innerHTML=`<div class="card"><div class="emoji">🤖🔋</div><h2 style="text-align:center">Робот Вольтик проверяет</h2>${STORY.map(p=>'<p style="text-align:center;font-size:28px">'+p+'</p>').join('')}
+<div class="row">${rb(txt)}</div><div class="row"><button class="big ok" onclick="lesson('c','startC()')">🔋 Начать!</button></div></div>`;say(txt)}
+
+home();
+</script></body></html>
